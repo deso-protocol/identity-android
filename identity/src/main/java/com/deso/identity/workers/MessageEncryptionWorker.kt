@@ -47,12 +47,24 @@ class MessageEncryptionWorker(private val keyStore: KeyInfoStorageWorker, privat
         publicKey: String,
         errorOnFailure: Boolean
     ): List<String> {
-        //TODO: get actual SharedSecret from KeyInfoStorageWorker
-        val sharedSecret = testSharedSecret
-        var result = emptyList<String>()
-        runCatching { result = decrypt(thread.encryptedMessages, sharedSecret) }
-            .onFailure { if (errorOnFailure) throw it }
-        return result
+        val sharedSecret = getSecretForThread(keyStore.getSharedSecrets(), publicKey, thread)
+        if (sharedSecret == null) {
+            if (errorOnFailure) {
+                throw IllegalStateException(
+                    "Shared secret is not available for this conversation"
+                )
+            }
+            return emptyList()
+        }
+
+        return try {
+            decrypt(thread.encryptedMessages, sharedSecret)
+        } catch (exception: Exception) {
+            if (errorOnFailure) {
+                throw exception
+            }
+            emptyList()
+        }
     }
 
     private fun decrypt(messages: List<String>, secret: SharedSecret): List<String> =
@@ -60,11 +72,4 @@ class MessageEncryptionWorker(private val keyStore: KeyInfoStorageWorker, privat
             ecies.decryptShared(secret.secret.toByteArray(), it.toByteArray()).decodeToString()
         }
 
-    companion object {
-        const val TEST_SECRET = "BBm0vS4e6E4FhrZa10PP4D8rqTq1wse7"
-        const val TEST_PRIVATE_KEY = "NeNQQ6BSBLrpDPam3Eo7QlL6yC4wUO1m"
-        const val TEST_PUBLIC_KEY = "KXklXfDc9gCjIRzyS6R4RtMkIhP8oqS4"
-        val testSharedSecret =
-            SharedSecret(TEST_SECRET, TEST_PRIVATE_KEY, TEST_PUBLIC_KEY)
-    }
 }
