@@ -100,10 +100,12 @@ object Identity {
     - Returns: Encrypted message string
      */
     fun encrypt(message: String, currentUserPublicKey: String, recipientPublicKey: String): String {
-        //TODO: get shared secret for conversation from storage
-        // if null, make call to web identity for shared secret and store
-        val sharedSecret = "placeholdersharedsecret"
-        return messageEncryptionWorker.encrypt(message, sharedSecret)
+        val sharedSecret = keyStore.getSharedSecrets().firstOrNull {
+            it.ownPublicKey == currentUserPublicKey && it.otherPublicKey == recipientPublicKey
+        } ?: throw IllegalStateException(
+            "Shared secret is not available for this conversation"
+        )
+        return messageEncryptionWorker.encrypt(message, sharedSecret.secret)
     }
 
     /**
